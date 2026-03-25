@@ -1,0 +1,81 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  createdAt DateTime   @default(now())
+  workflows Workflow[]
+}
+
+model Workflow {
+  id          String            @id @default(cuid())
+  name        String
+  description String?
+  isActive    Boolean           @default(true)
+  userId      String
+  user        User              @relation(fields: [userId], references: [id])
+  versions    WorkflowVersion[]
+  executions  Execution[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+}
+
+model WorkflowVersion {
+  id           String    @id @default(cuid())
+  workflowId   String
+  workflow     Workflow  @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  version      Int
+  nodesJson    String
+  edgesJson    String
+  isPublished  Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+
+  @@unique([workflowId, version])
+}
+
+model Execution {
+  id            String          @id @default(cuid())
+  workflowId    String
+  workflow      Workflow        @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  status        ExecutionStatus @default(QUEUED)
+  triggerType   String
+  contextJson   String          @default("{}")
+  errorMessage  String?
+  startedAt     DateTime?
+  completedAt   DateTime?
+  steps         ExecutionStep[]
+  createdAt     DateTime        @default(now())
+}
+
+model ExecutionStep {
+  id           String    @id @default(cuid())
+  executionId  String
+  execution    Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  nodeId       String
+  nodeType     String
+  status       StepStatus
+  inputJson    String
+  outputJson   String?
+  errorMessage String?
+  attempts     Int       @default(1)
+  createdAt    DateTime  @default(now())
+}
+
+enum ExecutionStatus {
+  QUEUED
+  RUNNING
+  FAILED
+  SUCCEEDED
+}
+
+enum StepStatus {
+  SUCCEEDED
+  FAILED
+}
